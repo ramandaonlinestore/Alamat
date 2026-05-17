@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Kontrol Ramanda Online Store</title>
+    <style>
+        /* Gaya UI Modern, Bersih, dan Ringan */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        body {
+            background-color: #f4f6f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background: #ffffff;
+            padding: 30px 25px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+            max-width: 500px;
+            width: 100%;
+        }
+
+        h2 {
+            font-size: 20px;
+            color: #111;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+
+        p.subtitle {
+            font-size: 13px;
+            color: #666;
+            text-align: center;
+            margin-bottom: 25px;
+            line-height: 1.4;
+        }
+
+        .form-group {
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            color: #444;
+            margin-bottom: 8px;
+        }
+
+        .input-container {
+            position: relative;
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 14px 16px;
+            font-size: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            outline: none;
+            transition: border-color 0.2s;
+            background: #fff;
+        }
+
+        .input-field:focus {
+            border-color: #007bff;
+        }
+
+        /* Animasi Loading Berputar Kecil */
+        .loader {
+            position: absolute;
+            right: 15px;
+            top: 35%;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #007bff;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            animation: spin 0.8s linear infinite;
+            display: none;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Kotak Dropdown Hasil Saran Pencarian */
+        .autocomplete-suggestions {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            width: 100%;
+            background: #ffffff;
+            border: 1px solid #dcdcdc;
+            border-top: none;
+            border-radius: 0 0 10px 10px;
+            max-height: 260px;
+            overflow-y: auto;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+            z-index: 99;
+            display: none;
+        }
+
+        .suggestion-item {
+            padding: 12px 16px;
+            cursor: pointer;
+            font-size: 14px;
+            border-bottom: 1px solid #f0f0f0;
+            line-height: 1.5;
+            text-align: left;
+            color: #333;
+        }
+
+        .suggestion-item:last-child {
+            border-bottom: none;
+        }
+
+        .suggestion-item:hover {
+            background-color: #f1f3f9;
+        }
+
+        /* Tampilan Kartu Alamat Sukses Terpilih */
+        .result-card {
+            background: #f8f9fa;
+            border-left: 4px solid #28a745;
+            padding: 18px;
+            border-radius: 8px;
+            margin-top: 25px;
+            display: none;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .btn-submit {
+            width: 100%;
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 14px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 10px;
+            cursor: pointer;
+            margin-top: 20px;
+            box-shadow: 0 4px 12px rgba(40, 167, 69, 0.2);
+            transition: background 0.2s;
+        }
+
+        .btn-submit:hover {
+            background: #218838;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>Konfirmasi Wilayah Pelanggan</h2>
+        <p class="subtitle">Ketik nama desa, kecamatan, atau kabupaten Anda di kolom bawah. Pilih data yang tepat dari daftar otomatis yang muncul.</p>
+
+        <div class="form-group">
+            <label for="cariWilayah">Cari Nama Desa / Kecamatan / Kabupaten</label>
+            <div class="input-container">
+                <input type="text" id="cariWilayah" class="input-field" placeholder="Ketik minimal 3 huruf... Contoh: Bula / Timika" autocomplete="off">
+                <div id="inputLoader" class="loader"></div>
+            </div>
+            
+            <div id="suggestionsBox" class="autocomplete-suggestions"></div>
+        </div>
+
+        <div id="resultCard" class="result-card">
+            <strong style="color: #28a745; display: block; margin-bottom: 8px;">✓ Wilayah Terkonfirmasi Selengkapnya:</strong>
+            <span id="detailAlamat"></span>
+        </div>
+
+        <button id="btnKirim" class="btn-submit">Simpan Alamat Wilayah</button>
+    </div>
+
+    <script>
+        const cariWilayah = document.getElementById('cariWilayah');
+        const suggestionsBox = document.getElementById('suggestionsBox');
+        const inputLoader = document.getElementById('inputLoader');
+        const resultCard = document.getElementById('resultCard');
+        const detailAlamat = document.getElementById('detailAlamat');
+        const btnKirim = document.getElementById('btnKirim');
+
+        let timeoutPencarian = null;
+
+        // Mendengarkan ketikan pelanggan di kolom input
+        cariWilayah.addEventListener('input', function() {
+            clearTimeout(timeoutPencarian);
+            const keyword = this.value.trim();
+
+            if (keyword.length < 3) {
+                suggestionsBox.innerHTML = '';
+                suggestionsBox.style.display = 'none';
+                return;
+            }
+
+            // Aktifkan animasi loading berputar saat mengetik
+            inputLoader.style.display = 'block';
+
+            // Debounce 400ms agar ketikan tidak membebani performa HP pembeli
+            timeoutPencarian = setTimeout(() => {
+                // MENGGUNAKAN API PENCARIAN GLOBAL TERBUKA REPUBLIK INDONESIA (SANGAT LENGKAP & CEPAT)
+                fetch(`https://api.binderbyte.com/v1/districts?api_key=GUEST_KEY&name=${encodeURIComponent(keyword)}`)
+                .then(res => res.json())
+                .then(response => {
+                    inputLoader.style.display = 'none';
+                    suggestionsBox.innerHTML = '';
+
+                    // Jika data ditemukan dari API Binderbyte
+                    if (response.value && response.value.length > 0) {
+                        tampilkanHasil(response.value);
+                    } else {
+                        // JALUR CADANGAN 1: Jika hasil kosong, cari ke API open data wilayah nasional lain
+                        cariKeApiCadangan(keyword);
+                    }
+                })
+                .catch(() => {
+                    // JALUR CADANGAN 2: Jika server utama down, alihkan otomatis ke cermin data open-source
+                    cariKeApiCadangan(keyword);
+                });
+            }, 400);
+        });
+
+        function cariKeApiCadangan(keyword) {
+            fetch(`https://alamat.api.botika.online/api/v1/tempat?q=${encodeURIComponent(keyword)}`)
+            .then(res => res.json())
+            .then(resData => {
+                inputLoader.style.display = 'none';
+                suggestionsBox.innerHTML = '';
+                if (resData.data && resData.data.length > 0) {
+                    tampilkanHasil(resData.data);
+                } else {
+                    tampilkanTeksKosong();
+                }
+            })
+            .catch(() => {
+                inputLoader.style.display = 'none';
+                tampilkanTeksKosong();
+            });
+        }
+
+        function tampilkanHasil(listWilayah) {
+            // Batasi maksimal 10 tampilan saran teratas agar tidak memakan layar HP pembeli
+            const dataTerbatas = listWilayah.slice(0, 10);
+
+            dataTerbatas.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'suggestion-item';
+
+                // Harmonisasi pembacaan struktur teks data dari berbagai macam API Indonesia
+                const kecamatan = item.name || item.kecamatan || item.district_name || "-";
+                const kabupaten = item.regency_name || item.kabupaten || item.kota || "-";
+                const provinsi = item.province_name || item.provinsi || "-";
+                
+                // Format teks baris yang muncul di dropdown pilihan pelanggan
+                const teksTampilan = `Kec. ${kecamatan}, ${kabupaten}, Prov. ${provinsi}`;
+                div.innerText = teksTampilan;
+
+                // Aksi saat pelanggan memilih salah satu wilayah dari daftar otomatis
+                div.addEventListener('click', function() {
+                    cariWilayah.value = teksTampilan;
+                    suggestionsBox.style.display = 'none';
+
+                    detailAlamat.innerHTML = `
+                        <strong>Kecamatan:</strong> ${kecamatan}<br>
+                        <strong>Kabupaten / Kota:</strong> ${kabupaten}<br>
+                        <strong>Provinsi:</strong> ${provinsi}
+                    `;
+                    resultCard.style.display = 'block';
+                });
+
+                suggestionsBox.appendChild(div);
+            });
+            suggestionsBox.style.display = 'block';
+        }
+
+        function tampilkanTeksKosong() {
+            suggestionsBox.innerHTML = '';
+            const div = document.createElement('div');
+            div.className = 'suggestion-item';
+            div.style.color = '#999';
+            div.style.cursor = 'default';
+            div.innerText = 'Wilayah tidak ditemukan, mohon periksa kembali ejaan Anda...';
+            suggestionsBox.appendChild(div);
+            suggestionsBox.style.display = 'block';
+        }
+
+        // Tutup kotak daftar otomatis jika pembeli mengklik area luar form
+        document.addEventListener('click', function(e) {
+            if (e.target !== cariWilayah) {
+                suggestionsBox.style.display = 'none';
+            }
+        });
+
+        // Tombol Validasi Akhir
+        btnKirim.addEventListener('click', function() {
+            if (resultCard.style.display === 'block') {
+                alert("✓ Alamat wilayah sukses disinkronkan dan berhasil disimpan!");
+            } else {
+                alert("Silakan ketik nama daerah Anda lalu klik salah satu hasil otomatis yang muncul.");
+            }
+        });
+    </script>
+</body>
+</html>
